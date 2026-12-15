@@ -12,6 +12,17 @@ export default class PgPromiseAdapter implements DatabaseConnection {
 		return this.connection.query(statement, params);
 	}
 
+	transaction<T>(work: (connection: DatabaseConnection) => Promise<T>): Promise<T> {
+		return this.connection.tx(async (transaction: any) => {
+			const transactionConnection: DatabaseConnection = {
+				query: (statement: string, params: any) => transaction.query(statement, params),
+				close: async () => {},
+				transaction: async <U>(nestedWork: (connection: DatabaseConnection) => Promise<U>) => nestedWork(transactionConnection)
+			};
+			return work(transactionConnection);
+		});
+	}
+
 	close(): Promise<void> {
 		return this.connection.$pool.end();
 	}

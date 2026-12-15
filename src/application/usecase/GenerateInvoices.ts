@@ -1,20 +1,25 @@
-import ContractDatabaseRepository from "../../infra/repository/ContractDatabaseRepository";
 import ContractRepository from "../repository/ContractRepository";
-import Presenter from "../presenter/Presenter";
-import JsonPresenter from "../../infra/presenter/JsonPresenter";
 import Usecase from "./Usecase";
-import Mediator from "../../infra/mediator/Mediator";
+import PresenterFactory from "../PresenterFactory";
+import Mediator from "../Mediator";
+import Presenter from "../presenter/Presenter";
 
 export default class GenerateInvoices implements Usecase {
 
 	constructor (
-		readonly contractRepository: ContractRepository, 
-		readonly presenter: Presenter = new JsonPresenter(),
-		readonly mediator: Mediator = new Mediator()
+		readonly contractRepository: ContractRepository,
+		readonly presenterFactoryOrPresenter: PresenterFactory | Presenter,
+		readonly mediator?: Mediator
 	) {
 	}
 
 	async execute (input: Input): Promise<any> {
+		const presenterSource: any = this.presenterFactoryOrPresenter;
+		const presenter: Presenter = !presenterSource
+			? { present: (output: any[]) => output }
+			: typeof presenterSource.create === "function"
+			? presenterSource.create(input.format)
+			: presenterSource;
 		const output: Output[] = [];
 		const contracts = await this.contractRepository.list();
 		for (const contract of contracts) {
@@ -23,8 +28,10 @@ export default class GenerateInvoices implements Usecase {
 				output.push({ date: invoice.date, amount: invoice.amount });
 			}
 		}
-		await this.mediator.publish("InvoicesGenerated", output);
-		return this.presenter.present(output);
+		if (this.mediator) {
+			await this.mediator.publish("InvoicesGenerated", output);
+		}
+		return presenter.present(output);
 	}
 }
 
