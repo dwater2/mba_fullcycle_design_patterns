@@ -3,6 +3,7 @@ import ContractRepository from "../repository/ContractRepository";
 import InvoiceRepository, { ClosedInvoice, InvoiceOutput } from "../repository/InvoiceRepository";
 import PresenterFactory from "../PresenterFactory";
 import Usecase from "./Usecase";
+import InvoiceGenerationFactory from "../../domain/InvoiceGenerationFactory";
 
 export type CloseInvoicingInput = {
 	month: number,
@@ -23,6 +24,7 @@ export default class CloseInvoicing implements Usecase {
 
 	async execute(input: CloseInvoicingInput): Promise<any> {
 		const presenter = this.presenterFactory.create(input.format);
+		InvoiceGenerationFactory.create(input.type);
 		const contracts = await this.contractRepository.list();
 		const invoicesToPersist: ClosedInvoice[] = [];
 		const output: InvoiceOutput[] = [];

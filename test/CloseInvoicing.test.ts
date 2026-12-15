@@ -21,6 +21,70 @@ test("A factory resolve os presenters e rejeita formato invalido", () => {
 	expect(() => factory.create("")).toThrow("Invalid format");
 });
 
+test("Deve rejeitar regime desconhecido antes de persistir", async () => {
+	const contractRepository = new ContractDatabaseRepository(connection);
+	const invoiceRepository = new InvoiceDatabaseRepository(connection);
+	const closeInvoicing = new CloseInvoicing(
+		contractRepository,
+		invoiceRepository,
+		new PresenterFactory(),
+		new Mediator()
+	);
+
+	await expect(closeInvoicing.execute({
+		month: 1,
+		year: 2022,
+		type: "unknown"
+	})).rejects.toThrow("Invalid type");
+});
+
+test("Deve remover fechamentos anteriores quando um periodo nao gera faturas", async () => {
+	const contractRepository = new ContractDatabaseRepository(connection);
+	const invoiceRepository = new InvoiceDatabaseRepository(connection);
+	const closeInvoicing = new CloseInvoicing(
+		contractRepository,
+		invoiceRepository,
+		new PresenterFactory(),
+		new Mediator()
+	);
+
+	await invoiceRepository.replacePeriod(3, 2023, "cash", [{
+		idContract: "4224a279-c162-4283-86f5-1095f559b08c",
+		date: new Date("2023-03-05T13:00:00Z"),
+		amount: 6000
+	}]);
+	const output = await closeInvoicing.execute({ month: 3, year: 2023, type: "cash" });
+
+	expect(output).toEqual([]);
+	expect(await invoiceRepository.list(3, 2023, "cash")).toEqual([]);
+});
+
+test("Deve publicar resumo InvoicesClosed apos o fechamento", async () => {
+	const contractRepository = new ContractDatabaseRepository(connection);
+	const invoiceRepository = new InvoiceDatabaseRepository(connection);
+	const mediator = new Mediator();
+	let event: any;
+	mediator.on("InvoicesClosed", async (data: any) => {
+		event = data;
+	});
+	const closeInvoicing = new CloseInvoicing(
+		contractRepository,
+		invoiceRepository,
+		new PresenterFactory(),
+		mediator
+	);
+
+	await closeInvoicing.execute({ month: 1, year: 2022, type: "accrual" });
+
+	expect(event).toEqual({
+		month: 1,
+		year: 2022,
+		type: "accrual",
+		invoices: 1,
+		total: 500
+	});
+});
+
 test("Deve fechar accrual 01/2022 e permitir reprocessamento substitutivo", async () => {
 	const contractRepository = new ContractDatabaseRepository(connection);
 	const invoiceRepository = new InvoiceDatabaseRepository(connection);

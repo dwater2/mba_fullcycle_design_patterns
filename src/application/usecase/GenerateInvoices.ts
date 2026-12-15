@@ -3,6 +3,7 @@ import Usecase from "./Usecase";
 import PresenterFactory from "../PresenterFactory";
 import Mediator from "../Mediator";
 import Presenter from "../presenter/Presenter";
+import InvoiceGenerationFactory from "../../domain/InvoiceGenerationFactory";
 
 export default class GenerateInvoices implements Usecase {
 
@@ -20,6 +21,7 @@ export default class GenerateInvoices implements Usecase {
 			: typeof presenterSource.create === "function"
 			? presenterSource.create(input.format)
 			: presenterSource;
+		InvoiceGenerationFactory.create(input.type);
 		const output: Output[] = [];
 		const contracts = await this.contractRepository.list();
 		for (const contract of contracts) {
